@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2048</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f7fb;
+      --ink: #111827;
+      --muted: #5f6c7b;
+      --panel: #ffffff;
+      --panel-2: #e8eef5;
+      --grid: #25313d;
+      --line: #d3dee8;
+      --accent: #0f766e;
+      --accent-2: #2563eb;
+      --danger: #be123c;
+      --shadow: 0 18px 46px rgba(17, 24, 39, 0.14);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(15, 118, 110, 0.12), transparent 28%),
+        radial-gradient(circle at 88% 12%, rgba(37, 99, 235, 0.10), transparent 26%),
+        linear-gradient(135deg, #f4f7fb 0%, #e8edf4 100%);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .app {
+      width: min(1040px, 100%);
+      display: grid;
+      grid-template-columns: minmax(290px, 380px) minmax(300px, 1fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .panel,
+    .game-panel {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(211, 222, 232, 0.95);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .title {
+      display: grid;
+      gap: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 54px;
+      line-height: 0.95;
+      letter-spacing: 0;
+    }
+
+    .status {
+      min-height: 52px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.45;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .score-box {
+      min-height: 80px;
+      display: grid;
+      place-items: center;
+      gap: 4px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfe;
+    }
+
+    .score-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .score-value {
+      color: var(--ink);
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: auto;
+    }
+
+    .button {
+      min-height: 46px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 850;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+
+    .button:hover {
+      border-color: #a7b8c8;
+      box-shadow: 0 8px 18px rgba(17, 24, 39, 0.10);
+      transform: translateY(-1px);
+    }
+
+    .button.primary {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+
+    .button:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .game-panel {
+      padding: 24px;
+      display: grid;
+      place-items: center;
+    }
+
+    .board-wrap {
+      width: min(100%, 520px);
+      aspect-ratio: 1;
+      container-type: inline-size;
+      position: relative;
+    }
+
+    .board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--grid);
+      touch-action: none;
+      user-select: none;
+    }
+
+    .tile {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 6px;
+      background: #edf2f7;
+      color: #15202b;
+      font-size: 44px;
+      font-weight: 900;
+      line-height: 1;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+
+    .tile.empty {
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .tile.new {
+      animation: pop 0.16s ease-out;
+    }
+
+    .tile.merged {
+      animation: merge 0.18s ease-out;
+    }
+
+    .tile[data-value="2"] { background: #e0f2fe; color: #0f172a; }
+    .tile[data-value="4"] { background: #ccfbf1; color: #0f172a; }
+    .tile[data-value="8"] { background: #fde68a; color: #111827; }
+    .tile[data-value="16"] { background: #fdba74; color: #111827; }
+    .tile[data-value="32"] { background: #fda4af; color: #111827; }
+    .tile[data-value="64"] { background: #c4b5fd; color: #111827; }
+    .tile[data-value="128"] { background: #93c5fd; color: #0f172a; font-size: 38px; }
+    .tile[data-value="256"] { background: #5eead4; color: #0f172a; font-size: 38px; }
+    .tile[data-value="512"] { background: #bef264; color: #0f172a; font-size: 38px; }
+    .tile[data-value="1024"] { background: #38bdf8; color: #082f49; font-size: 32px; }
+    .tile[data-value="2048"] { background: #facc15; color: #111827; font-size: 32px; }
+    .tile[data-value="4096"],
+    .tile[data-value="8192"] { background: #111827; color: #ffffff; font-size: 30px; }
+
+    .overlay {
+      position: absolute;
+      inset: 10px;
+      display: none;
+      place-items: center;
+      padding: 22px;
+      border-radius: 8px;
+      background: rgba(244, 247, 251, 0.90);
+      text-align: center;
+    }
+
+    .overlay.visible {
+      display: grid;
+    }
+
+    .overlay-content {
+      display: grid;
+      gap: 14px;
+      justify-items: center;
+    }
+
+    .overlay-title {
+      margin: 0;
+      color: var(--ink);
+      font-size: 36px;
+      font-weight: 950;
+      line-height: 1;
+    }
+
+    .overlay-text {
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.4;
+    }
+
+    .button:focus-visible,
+    .board:focus-visible {
+      outline: 3px solid var(--accent-2);
+      outline-offset: 4px;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.72); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes merge {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    @media (max-width: 860px) {
+      body {
+        padding: 14px;
+      }
+
+      .app {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      .panel,
+      .game-panel {
+        padding: 16px;
+      }
+
+      h1 {
+        font-size: 42px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .score-grid,
+      .actions {
+        grid-template-columns: 1fr;
+      }
+
+      .status {
+        min-height: 44px;
+      }
+    }
+
+    @container (max-width: 430px) {
+      .tile {
+        font-size: 34px;
+      }
+
+      .tile[data-value="128"],
+      .tile[data-value="256"],
+      .tile[data-value="512"] {
+        font-size: 30px;
+      }
+
+      .tile[data-value="1024"],
+      .tile[data-value="2048"] {
+        font-size: 26px;
+      }
+    }
+
+    @container (max-width: 320px) {
+      .board {
+        gap: 8px;
+        padding: 8px;
+      }
+
+      .tile {
+        font-size: 28px;
+      }
+
+      .tile[data-value="128"],
+      .tile[data-value="256"],
+      .tile[data-value="512"],
+      .tile[data-value="1024"],
+      .tile[data-value="2048"] {
+        font-size: 23px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="Игра 2048">
+    <section class="panel" aria-label="Панель игры">
+      <div class="title">
+        <h1>2048</h1>
+        <p class="status" id="status">Соединяйте одинаковые плитки и соберите 2048.</p>
+      </div>
+
+      <div>
+        <div class="label">Счет</div>
+        <div class="score-grid" aria-label="Счет игры">
+          <div class="score-box">
+            <span class="score-label">Текущий</span>
+            <span class="score-value" id="score">0</span>
+          </div>
+          <div class="score-box">
+            <span class="score-label">Лучший</span>
+            <span class="score-value" id="best">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="button primary" type="button" id="newGame">Новая игра</button>
+        <button class="button" type="button" id="undo" disabled>Отменить</button>
+      </div>
+    </section>
+
+    <section class="game-panel" aria-label="Игровое поле">
+      <div class="board-wrap">
+        <div class="board" id="board" role="grid" aria-label="Поле 2048" tabindex="0"></div>
+        <div class="overlay" id="overlay" aria-live="polite">
+          <div class="overlay-content">
+            <p class="overlay-title" id="overlayTitle">Победа</p>
+            <p class="overlay-text" id="overlayText">Можно продолжить игру или начать заново.</p>
+            <button class="button primary" type="button" id="overlayAction">Продолжить</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const size = 4;
+    const boardElement = document.querySelector("#board");
+    const scoreElement = document.querySelector("#score");
+    const bestElement = document.querySelector("#best");
+    const statusElement = document.querySelector("#status");
+    const newGameButton = document.querySelector("#newGame");
+    const undoButton = document.querySelector("#undo");
+    const overlay = document.querySelector("#overlay");
+    const overlayTitle = document.querySelector("#overlayTitle");
+    const overlayText = document.querySelector("#overlayText");
+    const overlayAction = document.querySelector("#overlayAction");
+    const storageKey = "codex-2048-best";
+
+    let board = createEmptyBoard();
+    let previous = null;
+    let score = 0;
+    let best = Number(window.localStorage.getItem(storageKey) || 0);
+    let won = false;
+    let over = false;
+    let lastNew = -1;
+    let mergedCells = [];
+    let touchStart = null;
+
+    function createEmptyBoard() {
+      return Array.from({ length: size }, () => Array(size).fill(0));
+    }
+
+    function cloneBoard(source) {
+      return source.map((row) => row.slice());
+    }
+
+    function cellsFromBoard(source) {
+      return source.flat();
+    }
+
+    function render() {
+      boardElement.innerHTML = "";
+      cellsFromBoard(board).forEach((value, index) => {
+        const tile = document.createElement("div");
+        tile.className = value ? "tile" : "tile empty";
+        tile.setAttribute("role", "gridcell");
+        tile.setAttribute("aria-label", value ? `Плитка ${value}` : "Пустая клетка");
+
+        if (value) {
+          tile.textContent = value;
+          tile.dataset.value = value;
+        }
+
+        if (index === lastNew) {
+          tile.classList.add("new");
+        }
+
+        if (mergedCells.includes(index)) {
+          tile.classList.add("merged");
+        }
+
+        boardElement.appendChild(tile);
+      });
+
+      scoreElement.textContent = score;
+      bestElement.textContent = best;
+      undoButton.disabled = previous === null || over;
+    }
+
+    function setStatus(text) {
+      statusElement.textContent = text;
+    }
+
+    function randomEmptyCell() {
+      const empty = [];
+      board.forEach((row, rowIndex) => {
+        row.forEach((value, colIndex) => {
+          if (!value) {
+            empty.push([rowIndex, colIndex]);
+          }
+        });
+      });
+
+      if (!empty.length) {
+        return null;
+      }
+
+      return empty[Math.floor(Math.random() * empty.length)];
+    }
+
+    function addRandomTile() {
+      const cell = randomEmptyCell();
+      if (!cell) {
+        return;
+      }
+
+      const [row, col] = cell;
+      board[row][col] = Math.random() < 0.9 ? 2 : 4;
+      lastNew = row * size + col;
+    }
+
+    function compressLine(line) {
+      const values = line.filter(Boolean);
+      const output = [];
+      let gained = 0;
+      const mergedPositions = [];
+
+      for (let index = 0; index < values.length; index += 1) {
+        if (values[index] === values[index + 1]) {
+          const merged = values[index] * 2;
+          output.push(merged);
+          gained += merged;
+          mergedPositions.push(output.length - 1);
+          index += 1;
+        } else {
+          output.push(values[index]);
+        }
+      }
+
+      while (output.length < size) {
+        output.push(0);
+      }
+
+      return { line: output, gained, mergedPositions };
+    }
+
+    function buildMove(direction) {
+      const next = createEmptyBoard();
+      let gained = 0;
+      const merged = [];
+
+      for (let i = 0; i < size; i += 1) {
+        const source = [];
+        for (let j = 0; j < size; j += 1) {
+          if (direction === "left") source.push(board[i][j]);
+          if (direction === "right") source.push(board[i][size - 1 - j]);
+          if (direction === "up") source.push(board[j][i]);
+          if (direction === "down") source.push(board[size - 1 - j][i]);
+        }
+
+        const result = compressLine(source);
+        gained += result.gained;
+
+        for (let j = 0; j < size; j += 1) {
+          let row = i;
+          let col = j;
+
+          if (direction === "right") {
+            col = size - 1 - j;
+          }
+
+          if (direction === "up") {
+            row = j;
+            col = i;
+          }
+
+          if (direction === "down") {
+            row = size - 1 - j;
+            col = i;
+          }
+
+          next[row][col] = result.line[j];
+
+          if (result.mergedPositions.includes(j)) {
+            merged.push(row * size + col);
+          }
+        }
+      }
+
+      return { next, gained, merged };
+    }
+
+    function boardsEqual(a, b) {
+      return cellsFromBoard(a).every((value, index) => value === cellsFromBoard(b)[index]);
+    }
+
+    function move(direction) {
+      if (over) {
+        return;
+      }
+
+      const result = buildMove(direction);
+      if (boardsEqual(board, result.next)) {
+        setStatus("Хода в эту сторону нет.");
+        return;
+      }
+
+      previous = {
+        board: cloneBoard(board),
+        score,
+        won,
+        over
+      };
+
+      board = result.next;
+      score += result.gained;
+      best = Math.max(best, score);
+      window.localStorage.setItem(storageKey, String(best));
+      mergedCells = result.merged;
+      addRandomTile();
+      setStatus(result.gained ? `+${result.gained} очков` : "Ход сделан.");
+      checkState();
+      render();
+    }
+
+    function hasMoves() {
+      if (randomEmptyCell()) {
+        return true;
+      }
+
+      for (let row = 0; row < size; row += 1) {
+        for (let col = 0; col < size; col += 1) {
+          const current = board[row][col];
+          if (board[row + 1] && board[row + 1][col] === current) {
+            return true;
+          }
+          if (board[row][col + 1] === current) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
+    function checkState() {
+      const maxTile = Math.max(...cellsFromBoard(board));
+
+      if (!won && maxTile >= 2048) {
+        won = true;
+        showOverlay("Победа", "Вы собрали 2048. Можно продолжить игру или начать заново.", "Продолжить");
+        return;
+      }
+
+      if (!hasMoves()) {
+        over = true;
+        showOverlay("Игра окончена", "Свободных ходов больше нет. Начните новую игру.", "Новая игра");
+      }
+    }
+
+    function showOverlay(title, text, action) {
+      overlayTitle.textContent = title;
+      overlayText.textContent = text;
+      overlayAction.textContent = action;
+      overlay.classList.add("visible");
+    }
+
+    function hideOverlay() {
+      overlay.classList.remove("visible");
+    }
+
+    function startGame() {
+      board = createEmptyBoard();
+      previous = null;
+      score = 0;
+      won = false;
+      over = false;
+      lastNew = -1;
+      mergedCells = [];
+      hideOverlay();
+      addRandomTile();
+      addRandomTile();
+      setStatus("Соединяйте одинаковые плитки и соберите 2048.");
+      render();
+    }
+
+    function undo() {
+      if (!previous || over) {
+        return;
+      }
+
+      board = cloneBoard(previous.board);
+      score = previous.score;
+      won = previous.won;
+      over = previous.over;
+      previous = null;
+      lastNew = -1;
+      mergedCells = [];
+      hideOverlay();
+      setStatus("Последний ход отменен.");
+      render();
+    }
+
+    function handleKey(event) {
+      const keys = {
+        ArrowLeft: "left",
+        ArrowRight: "right",
+        ArrowUp: "up",
+        ArrowDown: "down"
+      };
+
+      if (!keys[event.key]) {
+        return;
+      }
+
+      event.preventDefault();
+      move(keys[event.key]);
+    }
+
+    function handleTouchStart(event) {
+      const touch = event.changedTouches[0];
+      touchStart = { x: touch.clientX, y: touch.clientY };
+    }
+
+    function handleTouchEnd(event) {
+      if (!touchStart) {
+        return;
+      }
+
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - touchStart.x;
+      const dy = touch.clientY - touchStart.y;
+      touchStart = null;
+
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) {
+        return;
+      }
+
+      if (Math.abs(dx) > Math.abs(dy)) {
+        move(dx > 0 ? "right" : "left");
+      } else {
+        move(dy > 0 ? "down" : "up");
+      }
+    }
+
+    window.addEventListener("keydown", handleKey);
+    boardElement.addEventListener("touchstart", handleTouchStart, { passive: true });
+    boardElement.addEventListener("touchend", handleTouchEnd, { passive: true });
+    newGameButton.addEventListener("click", startGame);
+    undoButton.addEventListener("click", undo);
+    overlayAction.addEventListener("click", () => {
+      if (over) {
+        startGame();
+      } else {
+        hideOverlay();
+      }
+    });
+
+    startGame();
+  </script>
+</body>
+</html>
